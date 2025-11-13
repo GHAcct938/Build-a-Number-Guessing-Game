@@ -1,0 +1,79 @@
+#! /bin/bash
+PSQL="psql -X --username=freecodecamp --dbname=number_guess --tuples-only -c"
+
+#Generates a random number
+NUMBER=$(( RANDOM % 1000 + 1))
+echo $NUMBER
+
+#Function that prompts the user to guess a number and executes other variables.
+GUESS1() {
+echo "Guess the secret number between 1 and 1000:"
+}
+
+#Function that checks if the guess is an integer, is too high, or too low
+NUMBER_GUESS_FUNCTION() {
+((COUNTER++))
+read NUMBER_GUESSED
+if [[ ! $NUMBER_GUESSED =~ ^[0-9]+$ ]];
+then
+echo "That is not an integer, guess again:"
+NUMBER_GUESS_FUNCTION
+
+elif [[ $NUMBER_GUESSED > $NUMBER ]];
+then
+echo "It's lower than that, guess again:"
+NUMBER_GUESS_FUNCTION
+
+elif [[ $NUMBER_GUESSED < $NUMBER ]];
+then
+echo "It's higher than that, guess again:"
+NUMBER_GUESS_FUNCTION
+
+elif [[ $NUMBER_GUESSED = $NUMBER ]];
+then
+INSERT_GAME=$($PSQL "insert into games(user_id, guesses) values( $USER_ID, $COUNTER)")
+echo "You guessed it in "$COUNTER" tries. The secret number was $NUMBER. Nice job!"
+fi
+}
+
+#while loop checks to see if username is less than 22 characters
+ok=0
+while [[ $ok = 0 ]]
+
+do
+USERNAME_QUESTION="Enter your username:"
+echo $USERNAME_QUESTION
+read USERNAME_INPUT
+ if [ ${#USERNAME} -gt 22 ]
+ then
+echo Too long - 22 characters max
+else
+ ok=1
+  fi
+done
+
+#Checks to see if the username already is in the system
+USERNAME_DATABASE=$($PSQL "SELECT * FROM username WHERE username = '$USERNAME_INPUT'")
+if [[ -z $USERNAME_DATABASE ]];
+then
+INSERT_USERNAME=$($PSQL "INSERT INTO username(username) VALUES('$USERNAME_INPUT')")
+USER_ID=$($PSQL "SELECT user_id FROM username WHERE username = '$USERNAME_INPUT'")
+echo "Welcome, $USERNAME_INPUT! It looks like this is your first time here."
+else
+USER_ID=$($PSQL "SELECT user_id FROM username WHERE username = '$USERNAME_INPUT'")
+GAMES_PLAYED=$($PSQL "select count(game_id) from games where user_id = $USER_ID")
+BEST_GAME=$($PSQL "select min(guesses) from games where user_id = $USER_ID")
+echo "Welcome back, $USERNAME_INPUT! You have played"$GAMES_PLAYED" games, and your best game took"$BEST_GAME" guesses."
+fi
+
+
+#Executes the functions from above.
+GUESS1
+COUNTER=0
+NUMBER_GUESS_FUNCTION
+
+#Repeates the NUMBER_GUESS_FUNCTION until the correct number is guessed
+until [[ $NUMBER_GUESSED = $NUMBER ]]
+do
+NUMBER_GUESS_FUNCTION
+done
